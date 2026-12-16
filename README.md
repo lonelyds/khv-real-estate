@@ -24,6 +24,10 @@
 - **Frontend:** HTML5, CSS3, JavaScript (Fetch API)
 - **Деплой:** Docker
 
+### Быстрый переход с телефона
+![https_khv-price_ignorelist_com.png](https_khv-price_ignorelist_com.png)
+
 ## Контакты
 По вопросам работы проекта, предложениям и обратной связи можно связаться с автором:
 - **Email:** [mahnevdmitrij074@gmail.com](mailto:mahnevdmitrij074@gmail.com)
+
