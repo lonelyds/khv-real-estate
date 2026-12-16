@@ -32,3 +32,7 @@
 - **Backend / API:** FastAPI, Pydantic, Uvicorn
 - **Frontend:** HTML5, CSS3, JavaScript (Fetch API)
 - **Деплой:** Docker
+
+## Контакты
+По вопросам работы проекта, предложениям и обратной связи можно связаться с автором:
+- **Email:** [mahnevdmitrij074@gmail.com](mailto:example@gmail.com)
