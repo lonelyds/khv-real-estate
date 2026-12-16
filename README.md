@@ -35,4 +35,4 @@
 
 ## Контакты
 По вопросам работы проекта, предложениям и обратной связи можно связаться с автором:
-- **Email:** [mahnevdmitrij074@gmail.com](mailto:example@gmail.com)
+- **Email:** [mahnevdmitrij074@gmail.com](mailto:mahnevdmitrij074@gmail.com)
