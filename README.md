@@ -1,7 +1,6 @@
 # Прогнозирование рыночной стоимости недвижимости в Хабаровске
 
 🌐 **Рабочий веб-сервис (онлайн-демо):** [https://realpricehouse.bothost.tech](https://realpricehouse.bothost.tech/)
-*(Примечание: сервер размещён на бесплатном тарифе, поэтому при первом открытии после простоя загрузка может занять 30–40 секунд).*
 
 Индивидуальный проект по информатике и анализу данных (10 класс, МАОУ «Математический лицей», г. Хабаровск, 2026).
 
@@ -22,12 +21,11 @@
 - **ML & Data:** Python, Pandas, NumPy, Scikit-learn, CatBoost
 - **Backend / API:** FastAPI, Pydantic, Uvicorn
 - **Frontend:** HTML5, CSS3, JavaScript (Fetch API)
-- **Деплой:** Docker
+- **Деплой:** Docker, Bothost
 
 ### Быстрый переход с телефона
-![https_realpricehouse_bothost_tech.png](https_realpricehouse_bothost_tech.png)
+![QR-код для перехода на сайт](https_realpricehouse_bothost_tech.png)
 
 ## Контакты
 По вопросам работы проекта, предложениям и обратной связи можно связаться с автором:
 - **Email:** [mahnevdmitrij074@gmail.com](mailto:mahnevdmitrij074@gmail.com)
-
