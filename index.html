@@ -8,7 +8,6 @@
     <meta name="type" value="app" />
     <meta name="description" content="RealPriceHouse - онлайн-сервис оценки рыночной стоимости квартир в Хабаровске">
     <meta name="google-site-verification" content="syFp76wQz4UGeksv7-1OW36sUQBZI1sQx17ZyRRoMGw" />
-    <meta name="yandex-verification" content="a56fcf707e7c18ec" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta property="og:title" content="RealPriceHouse - Оценка квартир в Хабаровске">
     <meta property="og:description" content="Узнайте рыночную стоимость квартиры в Хабаровске по параметрам дома и квартиры">
@@ -356,7 +355,7 @@
                 <span class="line"><span class="line-inner">ваша квартира</span></span>
                 <span class="line"><span class="line-inner">в <em>Хабаровске</em></span></span>
             </h1>
-            <p class="lead">Укажите параметры квартиры и дома. Модель рассчитает рыночную стоимость и покажет, что влияет на цену.</p>
+            <p class="lead">Укажите параметры квартиры и дома. Модель оценит цену квартиры по объявлениям о продаже в Хабаровске.</p>
         </div>
         <div class="scroll-cue"><span>Листайте</span><span class="stem"></span></div>
     </section>
@@ -417,7 +416,7 @@
                             <label for="hclass">Класс жилья</label>
                             <select id="hclass">
                                 <option value="Не указано" selected>Не указан</option>
-                                <option value="Стандарт">Эконом</option>
+                                <option value="Стандарт">Стандарт</option>
                                 <option value="Комфорт">Комфорт</option>
                                 <option value="Бизнес">Бизнес</option>
                             </select>
@@ -438,7 +437,7 @@
                 <aside class="card result" id="result" aria-live="polite">
                     <div class="empty">
                         <i class="fa-solid fa-house-circle-check"></i>
-                        <p>Заполните форму и нажмите «Рассчитать». Здесь появится оценка и факторы, повлиявшие на цену.</p>
+                        <p>Заполните форму и нажмите «Рассчитать». Здесь появится оценка квартиры и цена за квадратный метр.</p>
                     </div>
                 </aside>
             </div>
@@ -451,7 +450,7 @@
                         <div class="section-tag">Аналитика</div>
                         <h2>Топ-10 улиц по цене за м²</h2>
                     </div>
-                    <p>Медианная цена за 1 м² по объявлениям Хабаровска. Нажмите на улицу, чтобы выбрать её в форме.</p>
+                    <p>Медианная цена за 1 м² по данным 3 303 объявлений. В рейтинг вошли улицы с 30 и более объявлениями. Нажмите на улицу, чтобы выбрать её в форме.</p>
                 </div>
                 <div class="card reveal"><div class="chart" id="chart"></div></div>
             </div>
@@ -462,14 +461,14 @@
                 <div class="block-head reveal">
                     <div>
                         <div class="section-tag">Модель</div>
-                        <h2>Влияние признаков на стоимость</h2>
+                        <h2>Важность признаков CatBoost</h2>
                     </div>
-                    <p>Ансамбль из Random Forest (70%) и CatBoost (30%). Чем выше значение, тем сильнее признак влияет на цену.</p>
+                    <p>График показывает важность признаков для CatBoost. Итоговую цену сервис рассчитывает по прогнозам CatBoost и Random Forest.</p>
                 </div>
                 <div class="card reveal">
                     <div class="model-stats">
-                        <div><span class="num">93,8%</span><span class="l">точность на тестовой выборке</span></div>
-                        <div><span class="num">0,7 RF + 0,3 CB</span><span class="l">состав ансамбля</span></div>
+                        <div><span class="num">7,80%</span><span class="l">средняя абсолютная процентная ошибка (MAPE) на тесте</span></div>
+                        <div><span class="num" id="weights">36% RF + 64% CB</span><span class="l">состав ансамбля</span></div>
                     </div>
                     <div id="imp-chart"></div>
                 </div>
@@ -501,6 +500,12 @@
     <script>
         /* ===== Smooth scroll (Lenis) + GSAP ScrollTrigger ===== */
         (function () {
+            if (!window.gsap || !window.ScrollTrigger) {
+                document.getElementById('intro').hidden = true;
+                document.documentElement.classList.add('no-js');
+                window.smoothTo = el => el.scrollIntoView({ behavior: 'smooth' });
+                return;
+            }
             gsap.registerPlugin(ScrollTrigger);
             let lenis = null;
             if (typeof Lenis !== 'undefined') {
@@ -555,35 +560,15 @@
     </script>
 
     <script>
-        /* ===== Настройки подключения модели =====
-           Укажите адрес вашего API. Сайт отправит POST с JSON-параметрами
-           и ожидает ответ вида { "price": 7500000 }
-           (необязательно: "low", "high").
-           Если apiUrl пустой или запрос не удался, используется встроенный расчёт. */
         const CONFIG = {
             apiUrl: "/predict",
             streetsUrl: "/streets"
         };
 
         /* Справочник улиц загружается с API /streets (из geo_stats.joblib) */
-        let STREETS_MAP = {}; // name -> {name, mean_area, mean_floors, mean_ppm}
-        let GLOBAL_STATS = {}; // {global_mean_area, global_mean_floors, global_mean_ppm}
-
-        function streetPPM(name) {
-            const info = STREETS_MAP[name];
-            if (info && info.median_ppm) return info.median_ppm;
-            return GLOBAL_STATS.global_median_ppm || 0;
-        }
-        /* Важность признаков модели, % */
-        const FEATURE_IMP = [
-            ['street', 16.4], ['area_to_street_ratio', 11.4], ['buildYear', 10.1], ['area', 7.3],
-            ['street_mean_area', 7.6], ['street_mean_floors', 6.8], ['totalFloors', 7.5], ['full_address', 7.2],
-            ['house_ads_count', 5.7], ['house_num', 6.6], ['floor_ratio', 4.1], ['floor', 2.9],
-            ['seller/isAgent', 2.5], ['newBuilding/housingClass', 2.2], ['is_modern_highrise', 1.0],
-            ['is_first_floor', 0.2], ['last_floor_no_lift', 0.2], ['is_last_floor', 0.3], ['is_5_floors', 0.1]
-        ];
-        let DISTRICTS = {}; // заполняется данными из API /streets
-        const CLASS_M = { 'Не указано': 1.0, 'Эконом': 0.96, 'Комфорт': 1.05, 'Бизнес': 1.12 };
+        let STREETS_MAP = {};
+        let TOP_10_STREETS = [];
+        let FEATURE_IMP = [];
         const EXCLUDED_STREETS = ['Строящееся здание', 'строящееся здание'];
         function isExcludedStreet(name) {
             const normalized = normalizeStreet(name);
@@ -626,17 +611,9 @@
                 const data = await res.json();
                 STREETS_MAP = Object.fromEntries(data.streets.map(s => [s.name, s]));
                 TOP_10_STREETS = data.top_10_streets || [];
-                GLOBAL_STATS = {
-                    global_mean_area: data.global_mean_area,
-                    global_mean_floors: data.global_mean_floors,
-                    global_median_ppm: data.global_median_ppm,
-                };
-
-                data.streets.forEach(s => {
-                    if (isExcludedStreet(s.name)) return;
-                    DISTRICTS[s.name] = { name: s.name, ppm: s.median_ppm || 0 };
-                });
-
+                FEATURE_IMP = data.feature_importance;
+                $('weights').textContent = Math.round(data.weights.rf * 100) + '% RF + ' +
+                    Math.round(data.weights.cat * 100) + '% CB';
                 renderDatalist();
             } catch (e) {
                 console.warn('Не удалось загрузить список улиц с API', e);
@@ -662,8 +639,8 @@
             if (matches.length === 0) { suggestionsEl.classList.remove('show'); return; }
             suggestionsEl.innerHTML = matches.slice(0, 12).map(s => {
                 const info = STREETS_MAP[s] || {};
-                const ppm = streetPPM(s);
-                return `<div class="suggestion-item" data-val="${esc(s)}" title="средняя площадь ${info.mean_area ?? '—'} м², этажность ${info.mean_floors ?? '—'}">${esc(s)}<span class="ppm">${fmt(ppm)} ₽/м²</span></div>`;
+                const ppm = info.median_ppm;
+                return `<div class="suggestion-item" data-val="${esc(s)}" title="средняя площадь ${info.mean_area ?? '—'} м², этажность ${info.mean_floors ?? '—'}">${esc(s)}<span class="ppm">${ppm ? fmt(ppm) + ' ₽/м²' : ''}</span></div>`;
             }).join('');
             suggestionsEl.classList.add('show');
         }
@@ -720,10 +697,11 @@
 
         /* График районов — топ-10 улиц по цене за м² */
         function renderChart() {
-            const entries = Object.entries(DISTRICTS)
-                .filter(([k, d]) => d.ppm > 0 && !isExcludedStreet(k))
-                .sort((a, b) => b[1].ppm - a[1].ppm)
-                .slice(0, 10);
+            const entries = TOP_10_STREETS.map(d => [d.name, d]);
+            if (!entries.length) {
+                $('chart').textContent = 'Рейтинг улиц временно недоступен.';
+                return;
+            }
             const max = entries.length ? Math.max(...entries.map(d => d[1].ppm)) : 1;
             $('chart').innerHTML = entries.map(([k, d]) => `<div class="bar-row ${$('district').value === k ? 'sel' : ''}" data-k="${esc(k)}">
                 <div class="name">${esc(d.name)}</div>
@@ -801,44 +779,6 @@
             };
         }
 
-        /* Встроенный расчёт (запасной вариант без API) */
-        function localEstimate(p) {
-            const info = STREETS_MAP[p.street];
-            let base = GLOBAL_STATS.global_median_ppm || 0;
-            if (info?.median_ppm) base = info.median_ppm;
-            const key = info ? info.name : p.street;
-            const f = [];
-            const add = (label, hint, m) => f.push({ label, hint, pct: (m - 1) * 100, m });
-
-            add('Улица', key ? `${key}, ${fmt(base)} ₽/м²` : `${p.street}, медиана по городу ${fmt(base)} ₽/м²`, 1);
-
-            const y = p.buildYear;
-            const ageM = y >= 2015 ? 1.08 : y >= 2000 ? 1.03 : y >= 1985 ? 0.97 : y >= 1970 ? 0.93 : 0.88;
-            add('Год постройки', `${y}, возраст ${Math.max(0, new Date().getFullYear() - y)} лет`, ageM);
-
-            const top = p.floor === p.totalFloors && p.totalFloors > 1;
-            let edge = 1.0, edgeHint = 'Средний этаж';
-            if (p.floor === 1) { edge = 0.93; edgeHint = 'Первый этаж'; }
-            else if (top) { edge = p.totalFloors <= 5 ? 0.92 : 0.96; edgeHint = p.totalFloors <= 5 ? 'Последний этаж без лифта' : 'Последний этаж'; }
-            add('Этаж', `${edgeHint}, ${p.floor} из ${p.totalFloors}`, edge);
-
-            const areaM = p.area < 30 ? 1.08 : p.area < 45 ? 1.03 : p.area < 70 ? 1.0 : p.area < 100 ? 0.95 : 0.9;
-            add('Площадь', `${p.area} м²`, areaM);
-
-            const effectiveClass = p.housingClass === 'Комфорт'
-                ? 'Стандарт'
-                : p.housingClass === 'Стандарт'
-                ? 'Комфорт'
-                : p.housingClass;
-
-            add('Класс жилья', p.housingClass === 'Не указано' ? 'Не указан' : p.housingClass, CLASS_M[p.housingClass] || 1);
-            add('Продавец', p.isAgent ? 'Риелтор, цена в объявлении обычно выше' : 'Собственник', p.isAgent ? 1.03 : 1);
-
-            const mult = f.reduce((a, x) => a * x.m, 1);
-            const price = base * p.area * mult;
-            return { price, low: price * 0.93, high: price * 1.07, factors: f, source: 'local' };
-        }
-
         /* Запрос к модели */
         async function estimate(p) {
             if (!CONFIG.apiUrl) return { error: 'no-url' };
@@ -855,7 +795,7 @@
                 const price = Number(data.price);
                 if (!isFinite(price) || price <= 0) throw new Error('bad price');
                 return {
-                    price, low: Number(data.low) || price * 0.92, high: Number(data.high) || price * 1.08,
+                    price, low: Number(data.price_min), high: Number(data.price_max),
                     factors: [], source: 'model'
                 };
             } catch (err) {
@@ -890,6 +830,7 @@
                 <div class="price num" id="price">0 ₽</div>
                 <div class="ppm">${fmt(r.price / p.area)} ₽ за м² · ${esc(p.street)}, ${esc(p.house_num)}</div>
                 <div class="range">
+                    <div class="ppm">Ориентир ±7% от оценки. Ошибка может быть больше.</div>
                     <div class="range-bar"><i></i></div>
                     <div class="range-labels"><span>от <b>${fmt(r.low)} ₽</b></span><span>до <b>${fmt(r.high)} ₽</b></span></div>
                 </div>
@@ -966,7 +907,7 @@
         });
 
         function renderImportance() {
-            const max = 18;
+            const max = Math.max(1, ...FEATURE_IMP.map(pair => pair[1]));
             $('imp-chart').innerHTML = FEATURE_IMP.map(([k, v]) => `<div class="imp-row">
                 <div class="name">${esc(k)}</div>
                 <div class="bar-track"><div class="bar-fill" data-w="${(v / max * 100).toFixed(1)}"></div></div>

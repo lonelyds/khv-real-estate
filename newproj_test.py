@@ -2,7 +2,7 @@ import math
 import re
 from pathlib import Path
 from typing import Union
-
+import os
 import joblib
 import numpy as np
 import pandas as pd
@@ -17,9 +17,6 @@ BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "models"
 HTML_FILE = BASE_DIR / "index.html"
 
-W_RF = 0.7
-W_CAT = 0.3
-
 EXCLUDED_STREETS = {"строящееся здание", "не указано"}
 
 # Регулярные выражения и шаблоны для защиты от инъекций и мусорного ввода
@@ -33,7 +30,6 @@ HOUSE_NUM_RE = re.compile(r"^[0-9]{1,4}[а-яА-Яa-zA-Z0-9/-]{0,6}$")
 ALLOWED_HOUSING_CLASSES = {"Не указано", "Эконом", "Стандарт", "Комфорт", "Бизнес"}
 
 app = FastAPI(title="Хабаровск — Оценка недвижимости")
-
 
 # SEC: Middleware для добавления базовых HTTP-заголовков безопасности
 @app.middleware("http")
@@ -67,8 +63,19 @@ model_cat.load_model(str(MODELS_DIR / "catboost_v1.cbm"))
 
 rf_bundle = joblib.load(MODELS_DIR / "random_forest_v1.joblib")
 model_rf = rf_bundle["model"]
-rf_columns = rf_bundle["rf_columns"]
-cat_cols = rf_bundle["cat_cols"]
+rf_columns = list(rf_bundle["rf_columns"])
+cat_cols = list(rf_bundle["cat_cols"])
+features = list(rf_bundle["feature_columns"])
+W_RF, W_CAT = float(rf_bundle["rf_weight"]), float(rf_bundle["cat_weight"])
+if not math.isclose(W_RF + W_CAT, 1.0) or min(W_RF, W_CAT) < 0:
+    raise ValueError("Некорректные веса ансамбля")
+if (features != model_cat.feature_names_ or
+        set(cat_cols) != {features[i] for i in model_cat.get_cat_feature_indices()} or
+        rf_columns != list(model_rf.feature_names_in_)):
+    raise ValueError("Схемы признаков не соответствуют моделям")
+model_rf.n_jobs = 1
+importance = sorted(zip(features, model_cat.get_feature_importance(thread_count=1).tolist()),
+                    key=lambda pair: pair[1], reverse=True)
 
 geo_stats = joblib.load(MODELS_DIR / "geo_stats.joblib")
 
@@ -118,7 +125,7 @@ def resolve_street(raw_name: str) -> str:
 def serve_frontend():
     if HTML_FILE.exists():
         return FileResponse(HTML_FILE)
-    return {"status": "ok", "message": "API работает. Положите index.html рядом с main.py"}
+    return {"status": "ok", "message": "API работает. Положите index.html рядом с newproj_test.py"}
 
 
 @app.get("/streets")
@@ -136,12 +143,14 @@ def get_streets():
             "name": str(name),
             "mean_area": round(float(mean_area if mean_area is not None else global_area), 2),
             "mean_floors": round(float(geo_stats.get("street_mean_floors", {}).get(name, global_floors) or 0), 2),
-            "median_ppm": int(street_median_ppm.get(name, global_median_ppm) or 0),
+            "median_ppm": street_median_ppm.get(name),
         })
 
     streets.sort(key=lambda x: x["name"])
     return {
         "streets": streets,
+        "feature_importance": importance,
+        "weights": {"rf": W_RF, "cat": W_CAT},
         "top_10_streets": geo_stats.get("top_10_streets", []),
         "global_mean_area": round(global_area, 2),
         "global_mean_floors": round(global_floors, 2),
@@ -197,10 +206,10 @@ class FlatRequest(BaseModel):
                 return -1
             if len(s) == 0 or len(s) > 10:
                 raise ValueError("Длина номера дома не должна превышать 10 символов")
-            if FORBIDDEN_CHARS_RE.search(s) or SQL_KEYWORDS_RE.search(s):
+            if SQL_KEYWORDS_RE.search(s):
                 raise ValueError("Номер дома содержит недопустимые символы")
 
-        if not HOUSE_NUM_RE.match(s):
+        if not HOUSE_NUM_RE.fullmatch(s) or s.startswith("0"):
             raise ValueError("Недопустимый формат номера дома")
 
         if s.isdigit():
@@ -260,11 +269,12 @@ def predict_price(data: FlatRequest):
         street_mean_area = global_mean_area if global_mean_area > 0 else 1.0
 
     full_addr = f"{street}_{house_num}"
-    house_ads_count = int(geo_stats["house_ads_count"].get(full_addr, 1))
+    house_ads_count = int(geo_stats["house_ads_count"].get(full_addr, 0))
 
     new_flat = pd.DataFrame([{
         "area": area,
         "floor": floor,
+        "floor_missing": 0,  # Этаж обязателен в форме
         "buildYear": build_year,
         "newBuilding/housingClass": housing_class,
         "seller/isAgent": is_agent,
@@ -284,26 +294,13 @@ def predict_price(data: FlatRequest):
         "is_modern_highrise": int(total_floors >= 14),
     }])
 
-    # Подготовка данных для CatBoost
-    new_flat_cat = new_flat.copy()
-    for col in cat_cols:
-        if col in new_flat_cat.columns:
-            new_flat_cat[col] = new_flat_cat[col].astype(str)
-    if getattr(model_cat, "feature_names_", None):
-        for col in model_cat.feature_names_:
-            if col not in new_flat_cat.columns:
-                new_flat_cat[col] = "Не указано" if col in cat_cols else 0
-        new_flat_cat = new_flat_cat[model_cat.feature_names_]
+    # Обе модели получают одну квартиру в схеме обучающей выборки.
+    new_flat = new_flat.loc[:, features]
+    new_flat[cat_cols] = new_flat[cat_cols].astype(str)
+    cat_sqm = float(np.expm1(model_cat.predict(new_flat, thread_count=1)[0]))
 
-    cat_sqm = float(np.expm1(model_cat.predict(new_flat_cat)[0]))
-
-    # Подготовка данных для Random Forest (если категориальные признаки при обучении были строками, приводим их так же)
-    new_flat_rf_raw = new_flat.copy()
-    for col in cat_cols:
-        if col in new_flat_rf_raw.columns:
-            new_flat_rf_raw[col] = new_flat_rf_raw[col].astype(str)
-
-    new_flat_rf = pd.get_dummies(new_flat_rf_raw, columns=cat_cols, drop_first=True).reindex(
+    # Для одной строки drop_first=True удалил бы все пять категорий.
+    new_flat_rf = pd.get_dummies(new_flat, columns=cat_cols, dtype=np.uint8).reindex(
         columns=rf_columns, fill_value=0
     )
     rf_sqm = float(model_rf.predict(new_flat_rf)[0])
