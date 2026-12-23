@@ -6,14 +6,6 @@ RealPriceHouse оценивает, за сколько квартиру в Ха�
 
 **Проект разработал Махнёв Дмитрий**, 10 класс, МАОУ «Математический лицей», Хабаровск, 2026 год.
 
-<p align="center">
-  <a href="https://realpricehouse.bothost.tech/">
-    <img src="./https_realpricehouse_bothost_tech.png" width="180" alt="QR-код для перехода на сайт RealPriceHouse">
-  </a>
-  <br>
-  Наведите камеру телефона на QR-код, чтобы открыть сервис.
-</p>
-
 ## Как получить оценку
 
 1. Выберите улицу из подсказок и введите номер дома.
@@ -60,3 +52,11 @@ RealPriceHouse оценивает, за сколько квартиру в Ха�
 
 - `GET /streets` возвращает подсказки для адресной формы, топ-10 улиц, важность признаков CatBoost и веса ансамбля.
 - `POST /predict` принимает параметры квартиры и возвращает оценку квартиры, цену за м² и прогноз каждой модели.
+
+### Быстрый переход с телефона
+![https_realpricehouse_bothost_tech.png](https_realpricehouse_bothost_tech.png)
+![QR-код для перехода на сайт](https_realpricehouse_bothost_tech.png)
+
+## Контакты
+По вопросам работы проекта, предложениям и обратной связи можно связаться с автором:
+- **Email:** [mahnevdmitrij074@gmail.com](mailto:mahnevdmitrij074@gmail.com)
