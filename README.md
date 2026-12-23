@@ -54,7 +54,6 @@ RealPriceHouse оценивает, за сколько квартиру в Ха�
 - `POST /predict` принимает параметры квартиры и возвращает оценку квартиры, цену за м² и прогноз каждой модели.
 
 ### Быстрый переход с телефона
-![https_realpricehouse_bothost_tech.png](https_realpricehouse_bothost_tech.png)
 ![QR-код для перехода на сайт](https_realpricehouse_bothost_tech.png)
 
 ## Контакты
