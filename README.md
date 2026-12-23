@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/36756503/README.md)
 # RealPriceHouse · Оценка квартир в Хабаровске
 
 **[Рассчитать стоимость квартиры онлайн](https://realpricehouse.bothost.tech/)**
